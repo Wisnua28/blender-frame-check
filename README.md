@@ -2,6 +2,8 @@
 
 Periksa urutan PNG hasil render sebelum dirakit menjadi video. Alat mandiri ini berjalan di terminal dengan Python 3 dan Pillow. Satu kali jalan memeriksa satu folder, satu pola nama, dan satu resolusi. Folder sumber hanya dibaca.
 
+**English quick start.** Check numbered PNG frames before video encoding. Install Pillow with the command below and run the bundled example. Exit 0 means clean, 1 means frame problems, and 2 means invalid arguments. Use `--format json` for automation. Blender is only needed to regenerate the demo scene.
+
 ## Coba dalam semenit
 
 Dari folder proyek, jalankan:
@@ -28,6 +30,20 @@ Contoh nama file: shot_0001.png sampai shot_1692.png. Tanpa awalan, hilangkan op
 
 Kode keluar 0 berarti seluruh frame yang diminta lolos, 1 berarti ada masalah dalam urutan, dan 2 berarti argumen tidak valid.
 
+## Render per langkah dan laporan JSON
+
+Untuk render dengan Blender Frame Step 2, tambahkan `--step 2`. Jika dimulai pada frame 1, pemeriksa mencari 1, 3, 5 dan seterusnya hingga batas akhir. Untuk mengirim laporan ke alat lain, gunakan:
+
+```sh
+python frame_check.py examples/frames --start 1 --end 5 --width 64 --height 64 --format json
+```
+
+```json
+{"checked": 5, "failed": 1, "issues": [{"frame": 3, "file": "0003.png", "status": "missing", "detail": "hilang"}]}
+```
+
+Program memeriksa satu urutan PNG bernomor setelah proses penulisan frame selesai. Kategori laporan: `missing` (hilang), `invalid` (isi gagal validasi), `size` (dimensi berbeda), dan `unreadable` (akses ditolak atau path berupa folder). Pemeriksaan mengharapkan chunk akhir PNG standar di akhir file. Data tambahan setelah IEND ikut ditandai. Nomor frame pada laporan bisa dipakai untuk memilih rentang render ulang.
+
 ## Uji dengan render Blender sungguhan
 
 Uji mandiri ini memakai Blender 4.3.2, Cycles CPU, dan kubus bawaan yang diputar dari frame 1 sampai 12. Blender menghasilkan 12 PNG berukuran 320×180. Seluruh frame asli lolos pemeriksaan. Untuk menguji diagnosis, frame 0007 sengaja dilewatkan saat menyalin urutan ke folder lain. Pemeriksa menunjuk file itu secara tepat.
@@ -40,29 +56,23 @@ Uji mandiri ini memakai Blender 4.3.2, Cycles CPU, dan kubus bawaan yang diputar
 
 ### Ulangi dari folder proyek
 
-Dengan Blender di PATH dan dependensi Python terpasang, simpan kode berikut sebagai `scene.py`:
-
-```python
-import bpy
-s = bpy.context.scene
-s.render.engine = 'CYCLES'
-s.cycles.device = 'CPU'
-s.cycles.samples = 4
-s.cycles.use_denoising = False
-s.render.resolution_x = 320
-s.render.resolution_y = 180
-s.render.resolution_percentage = 100
-cube = bpy.data.objects['Cube']
-for frame, angle in [(1, 0.0), (12, 1.0)]:
-    cube.rotation_euler.z = angle
-    cube.keyframe_insert(data_path='rotation_euler', frame=frame)
-```
-
 Jalankan di Bash dengan folder output baru:
 
 ```bash
-blender -b --factory-startup -t 2 --python-exit-code 1 -P scene.py -o "$PWD/frames/####" -F PNG -s 1 -e 12 -a
+blender -b --factory-startup -t 2 --python-exit-code 1 -P examples/render_scene.py -o "$PWD/frames/####" -F PNG -s 1 -e 12 -a
 python frame_check.py frames --start 1 --end 12 --width 320 --height 180
 ```
 
 Untuk mengulangi uji frame hilang, buat folder baru dan salin semua PNG kecuali `0007.png`. Jalankan perintah pemeriksa yang sama dengan nama folder salinan. Setelah itu, salin `0007.png` dari folder asli dan jalankan pemeriksa sekali lagi.
+
+## Kontribusi dan laporan masalah
+
+Jalankan tes dari folder proyek:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Untuk melaporkan masalah, [buka issue](https://github.com/Wisnua28/blender-frame-check/issues) dengan versi Python dan Pillow, sistem operasi, pola nama frame, perintah, hasil aktual, dan hasil yang diharapkan. Contoh kecil buatan cukup untuk reproduksi. Pull request yang mengubah perilaku CLI sebaiknya menyertakan contoh atau tesnya.
+
+Lisensi: [MIT](LICENSE).
